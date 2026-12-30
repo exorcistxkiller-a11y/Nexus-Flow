@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/icon.png">
+<title>Nexus Flow</title>
+<style>
+  :root {
+    --bg:#EEF1EE; --card:#FFFFFF; --subtle:#DDE6E0; --ink:#1F2A2A; --muted:#4B5757; --accent:#8FB5A3;
+    --sidebar-w:215px; --card-radius:22px; --left-flex:65; --right-flex:35; --font-scale:0.96;
+    --pad-card:16px 20px; --gap-main:12px;
+  }
+  body.spacious {
+    --pad-card:20px 24px; --gap-main:16px; --card-radius:26px; --font-scale:1;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body {
+    width:100vw; height:100vh; overflow:hidden; background:var(--bg); color:var(--ink);
+    font-family:'Atkinson Hyperlegible','Segoe UI',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    font-size:calc(15.5px * var(--font-scale)); -webkit-font-smoothing:antialiased; transition:background .2s,color .2s;
+  }
+  button { font-family:inherit; }
+  input, select, textarea { font-family:inherit; color:var(--ink); }
+  .app-shell { width:100%; height:100%; display:flex; overflow:hidden; }
+  .app-shell.sidebar-right { flex-direction:row-reverse; }
+  .sidebar {
+    width:var(--sidebar-w); padding:18px 14px; display:flex; flex-direction:column; gap:4px;
+    flex-shrink:0; border-right:1px solid rgba(128,128,128,.12); overflow-y:auto;
+  }
+  .brand { font-weight:600; font-size:calc(21px * var(--font-scale)); padding:0 12px 12px; letter-spacing:-.4px; }
+  .n {
+    display:flex; align-items:center; justify-content:space-between; padding:8px 13px;
+    border-radius:14px; font-size:calc(14.5px * var(--font-scale)); color:var(--muted); cursor:pointer; transition:background .15s;
+  }
+  .n-left { display:flex; align-items:center; gap:10px; }
+  .n:hover { background:rgba(128,128,128,.1); }
+  .n.active { background:var(--card); color:var(--ink); font-weight:700; box-shadow:0 2px 8px rgba(0,0,0,.05); }
+  .d { width:8px; height:8px; border-radius:50%; background:#B8C2BC; flex-shrink:0; }
+  .n.active .d { background:var(--accent); }
+  .nav-count { font-size:11px; background:var(--subtle); color:var(--ink); padding:2px 7px; border-radius:10px; font-weight:700; }
+  .main-area {
+    flex:1; padding:16px 24px 16px 20px; display:flex; flex-direction:column;
+    gap:var(--gap-main); min-width:0; height:100%; overflow-y:auto;
+  }
+  .header-row { display:flex; justify-content:space-between; align-items:center; flex-shrink:0; gap:10px; flex-wrap:wrap; }
+  .greeting-title { font-weight:400; font-size:calc(28px * var(--font-scale)); letter-spacing:-.6px; line-height:1.1; }
+  .columns { display:flex; gap:18px; flex:1; min-height:0; align-items:stretch; }
+  .columns.swapped { flex-direction:row-reverse; }
+  .left-col { flex:var(--left-flex); display:flex; flex-direction:column; gap:var(--gap-main); min-width:340px; overflow-y:auto; padding-right:4px; }
+  .right-col { flex:var(--right-flex); display:flex; flex-direction:column; gap:var(--gap-main); min-width:260px; overflow-y:auto; padding-right:4px; }
+  .page-view { flex:1; display:none; flex-direction:column; gap:var(--gap-main); overflow-y:auto; padding-right:4px; max-width:1100px; width:100%; }
+  .white-card { background:var(--card); color:var(--ink); border-radius:var(--card-radius); padding:var(--pad-card); flex-shrink:0; box-shadow:0 2px 10px rgba(0,0,0,.03); }
+  .t { font:700 11.5px inherit; font-family:inherit; padding:4px 11px; border-radius:12px; color:#1F2A2A; border:0; cursor:pointer; }
+  .s { background:#B9B2D9; } .p { background:#F2C9B0; } .h { background:#BFD8CB; }
+  .o { box-shadow:0 0 0 2px var(--ink); }
+  .a:focus-within { box-shadow:0 0 0 2px var(--accent); }
+  .task-card-wrap {
+    background:var(--card); border-radius:calc(var(--card-radius) * .68); overflow:hidden;
+    transition:box-shadow .15s; border:1px solid rgba(128,128,128,.12); border-left:5px solid var(--accent);
+  }
+  .task-card-wrap.is-reminder { border-left-color:#F2A679; }
+  .task-card-wrap:hover { box-shadow:0 4px 14px rgba(0,0,0,.06); }
+  .r { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; }
+  .c { width:20px; height:20px; border-radius:50%; border:2px solid #B8C2BC; background:transparent; cursor:pointer; flex-shrink:0; }
+  .c.k { background:var(--accent); border-color:var(--accent); }
+  .x { flex:1; font-size:calc(15px * var(--font-scale)); line-height:1.35; word-break:break-word; }
+  .x.g { text-decoration:line-through; color:var(--muted); opacity:.7; }
+  .type-badge { font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:7px; text-transform:uppercase; letter-spacing:.5px; white-space:nowrap; }
+  .type-badge.rem { background:#FDECE2; color:#9A4B1A; } .type-badge.tsk { background:#E6EFEA; color:#2B5B46; }
+  .task-drawer { display:none; background:var(--bg); padding:10px 16px 12px 42px; border-top:1px solid rgba(128,128,128,.12); font-size:13px; color:var(--muted); flex-direction:column; gap:7px; }
+  .task-card-wrap.expanded .task-drawer { display:flex; }
+  .section-subhead { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); font-weight:700; margin:4px 0 2px 4px; }
+  .e { flex:1; height:38px; border:0; border-radius:19px; font:700 13px inherit; font-family:inherit; color:#1F2A2A; cursor:pointer; }
+  .e1 { background:#F2C9B0; } .e2 { background:#B9B2D9; } .e3 { background:#8FB5A3; }
+  .icon-btn { border:0; background:transparent; color:var(--muted); cursor:pointer; font-size:13.5px; padding:4px 7px; border-radius:8px; }
+  .icon-btn:hover { background:var(--bg); color:var(--ink); }
+  .btn { height:36px; padding:0 15px; border-radius:18px; border:0; background:var(--ink); color:var(--card); font-weight:700; font-size:13px; cursor:pointer; }
+  .btn.alt { background:var(--accent); color:#1F2A2A; } .btn.soft { background:var(--bg); color:var(--ink); } .btn.warn { background:#F2C9B0; color:#1F2A2A; }
+  .btn.sm { height:28px; padding:0 10px; font-size:11.5px; border-radius:10px; }
+  .mode-pill { font:700 11px inherit; font-family:inherit; padding:4px 10px; border-radius:12px; border:0; cursor:pointer; background:var(--bg); color:var(--muted); }
+  .mode-pill.active { background:var(--ink); color:var(--card); }
+  .model-select { font:700 11.5px inherit; font-family:inherit; padding:4px 9px; border-radius:11px; border:1px solid rgba(128,128,128,.25); background:var(--bg); color:var(--ink); outline:0; cursor:pointer; }
+  .uni-drawer { display:none; background:var(--bg); border:1px solid rgba(128,128,128,.2); border-radius:14px; padding:11px 14px; font-size:calc(13.5px * var(--font-scale)); line-height:1.5; max-height:220px; overflow-y:auto; user-select:text; }
+  ::-webkit-scrollbar { width:6px; height:6px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:rgba(128,128,128,.3); border-radius:3px; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(18,22,22,.52); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:9000; }
+  .modal-card { background:var(--card); color:var(--ink); border-radius:24px; padding:22px 26px; width:510px; max-width:92vw; max-height:92vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,.28); display:flex; flex-direction:column; gap:12px; }
+  .field-label { font-size:11px; letter-spacing:1.1px; text-transform:uppercase; color:var(--muted); margin-bottom:4px; font-weight:700; }
+  .field-input { width:100%; height:38px; border-radius:12px; border:1.5px solid rgba(128,128,128,.25); background:var(--bg); padding:0 12px; font-size:14px; outline:0; }
+  .plain-input { border:0; outline:0; background:transparent; }
+  .swatch-btn { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:14px; border:2px solid rgba(128,128,128,.2); cursor:pointer; font-weight:700; font-size:12.5px; transition:transform .1s; }
+  .swatch-btn:hover { transform:translateY(-1px); }
+  .reorder-row { display:flex; align-items:center; justify-content:space-between; padding:7px 11px; background:var(--bg); border-radius:11px; font-size:13px; font-weight:700; }
+  .set-card { display:flex; flex-direction:column; gap:10px; }
+  .set-title { font-size:18px; font-weight:600; }
+  .muted { color:var(--muted); } .small { font-size:13px; line-height:1.45; }
+  .snack { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ink); color:var(--card); padding:9px 16px; border-radius:16px; font-size:13.5px; display:none; align-items:center; gap:12px; z-index:9500; max-width:90vw; }
+  .snack button { background:var(--accent); color:#1F2A2A; border:0; border-radius:9px; padding:4px 10px; font-weight:700; cursor:pointer; }
+  code { background:var(--subtle); color:var(--ink); padding:2px 6px; border-radius:6px; }
+  .toggle-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:7px 0; border-bottom:1px solid rgba(128,128,128,.1); }
+</style></head>
+<body>
+<div class="app-shell" id="appShell">
+  <div class="sidebar">
+    <div class="brand" id="sidebarBrand">Nexus Flow</div>
+    <div id="sidebarNavList" style="display:flex; flex-direction:column; gap:3px;"></div>
+    <div style="margin-top:auto; background:var(--card); padding:9px 11px; border-radius:14px; border:1px solid rgba(128,128,128,.15); display:flex; flex-direction:column; gap:4px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:10.5px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.7px;">📱 Phone & Cloud</span>
+        <button class="btn sm soft" data-act="copyUrl">Copy</button>
+      </div>
+      <div style="font-size:10.5px; font-weight:700; word-break:break-all;" id="sidebarPhoneUrl">…</div>
+    </div>
+    <div style="background:var(--card); padding:9px 11px; border-radius:14px; display:flex; flex-direction:column; gap:5px; margin-top:5px;">
+      <div style="font-size:11px; color:var(--muted); font-weight:700; display:flex; justify-content:space-between;"><span>UI Zoom</span><span id="zoomLabel">100%</span></div>
+      <div style="display:flex; gap:5px;">
+        <button class="btn sm soft" style="flex:1" data-act="zoom" data-d="-8">−</button>
+        <button class="btn sm soft" style="flex:1" data-act="zoom" data-d="0">100%</button>
+        <button class="btn sm soft" style="flex:1" data-act="zoom" data-d="8">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-area">
+    <div id="alarmBanner" style="display:none; background:#F2C9B0; color:#1F2A2A; padding:11px 18px; border-radius:18px; align-items:center; justify-content:space-between; flex-shrink:0; gap:10px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:10px;"><span style="font-size:20px;">🔔</span>
+        <div><div style="font-weight:700; font-size:14.5px;" id="alarmTitle"></div><div style="font-size:12.5px; color:#4B5757;" id="alarmSub"></div></div></div>
+      <div style="display:flex; gap:7px;">
+        <button class="btn sm" style="background:#fff; color:#1F2A2A;" data-act="snooze">+10m Snooze</button>
+        <button class="btn sm" style="background:#1F2A2A; color:#fff;" data-act="startAlarm">Start Timer</button>
+        <button class="btn sm" style="background:transparent; color:#1F2A2A;" data-act="dismissAlarm">Dismiss</button>
+      </div>
+    </div>
+
+    <div class="header-row">
+      <div>
+        <div class="greeting-title" id="greetingHeader"></div>
+        <div style="font-size:13.5px; color:var(--muted); margin-top:2px;" id="energySubtext"></div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:4px; background:var(--card); padding:4px 7px; border-radius:15px; border:1px solid rgba(128,128,128,.15);">
+          <span style="font-size:11px; font-weight:700; color:var(--muted); padding:0 4px;">🎧</span>
+          <button class="mode-pill active" data-act="noise" data-n="off" id="ns-off">Off</button>
+          <button class="mode-pill" data-act="noise" data-n="brown" id="ns-brown">🌊 Brown</button>
+          <button class="mode-pill" data-act="noise" data-n="pink" id="ns-pink">🌸 Pink</button>
+          <button class="mode-pill" data-act="noise" data-n="rain" id="ns-rain">🌧️ Rain</button>
+        </div>
+        <select id="quickThemeSelect" class="model-select" data-change="quickTheme" title="Quick Theme Switcher"></select>
+        <button class="btn sm soft" style="border:1px solid rgba(128,128,128,.2); background:var(--card);" data-act="toggleCompact" id="compactBtn">📐 Compact</button>
+        <button class="btn sm soft" style="border:1px solid rgba(128,128,128,.2); background:var(--card);" data-act="nav" data-tab="settings">⚙️</button>
+        <div style="font-size:13px; color:var(--muted);" id="dateDisplay"></div>
+      </div>
+    </div>
+
+    <div class="columns" id="columnsContainer">
+      <div class="left-col" id="leftColumn">
+        <!-- THE SINGLE UNIVERSAL COMMAND BAR (With built-in collapsible answer drawer) -->
+        <div id="widget-add_bar" class="a white-card" style="padding:14px 16px; display:flex; flex-direction:column; gap:9px; border:2px solid var(--accent);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span style="font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--accent);">✨ Universal Command Bar · Task, Reminder, Note, Thought or AI</span>
+            <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+              <button class="mode-pill active" data-act="mode" data-mode="auto" id="mode-auto">🌐 Web+AI</button>
+              <button class="mode-pill" data-act="mode" data-mode="offline" id="mode-offline">🧠 Offline LLM</button>
+              <select id="ollamaModelSelect" class="model-select" title="Local Ollama Model"></select>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:7px; background:var(--bg); padding:4px 6px 4px 14px; border-radius:18px; border:1px solid rgba(128,128,128,.2);">
+            <input id="taskDraft" class="plain-input" maxlength="500" placeholder="Type anything: '10 min ma pani peena ha', 'my keys are on the desk', 'where are my keys?', 'thought: ...' or ask AI…" data-enter="universalRun" style="flex:1; min-width:0; height:34px; font-size:15px;">
+            <button class="btn sm soft" data-act="voice" data-target="taskDraft" title="Voice Capture">🎤</button>
+            <button class="btn sm soft" data-act="forcePark" title="Park directly into Thoughts Tab">💭 Park</button>
+            <button class="btn sm soft" data-act="addTask" title="Review/Edit alarm details">⚙️ Alarm</button>
+            <button class="btn" style="height:34px;" data-act="universalRun">↵ Go</button>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; font-size:11.5px; color:var(--muted); flex-wrap:wrap;">
+            <span>Tag:</span>
+            <button class="t s o" data-act="tag" data-tag="Study">Study</button>
+            <button class="t p" data-act="tag" data-tag="Project">Project</button>
+            <button class="t h" data-act="tag" data-tag="Personal">Personal</button>
+            <span style="margin-left:auto; font-size:11px;" id="uniFeedbackBadge">Hotkey: <b>Ctrl+Alt+Space</b></span>
+          </div>
+          <!-- INLINE POPUP DRAWER FOR AI / LOCATION ANSWERS (Hidden until needed!) -->
+          <div id="researchResultBox" class="uni-drawer"></div>
+        </div>
+
+        <!-- SCHEDULE LIST -->
+        <div id="widget-schedule_list" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="font-size:11px; letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); padding:0 4px;" id="listSectionTitle"></div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="btn sm soft" style="background:var(--subtle);" data-act="rescheduleOverdue" title="No-shame: shift all overdue tasks +1 hour">🌱 Snooze Overdue +1h</button>
+              <input id="taskFilter" class="field-input" style="width:130px; height:28px; font-size:12.5px;" placeholder="🔍 Filter…" data-input="filter">
+            </div>
+          </div>
+          <div id="tasksContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+
+      <div class="right-col" id="rightColumn">
+        <!-- FOCUS RING CARD -->
+        <div id="widget-focus_card" class="white-card" style="display:flex; flex-direction:column; gap:14px; align-items:center; text-align:center;">
+          <div id="timerRing" style="width:116px; height:116px; border-radius:50%; background:conic-gradient(var(--subtle) 0 100%); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <div id="timerText" style="width:92px; height:92px; border-radius:50%; background:var(--card); display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:600; color:var(--muted);">--:--</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px; min-width:0; width:100%;">
+            <div style="font-size:10.5px; letter-spacing:1.8px; text-transform:uppercase; color:var(--muted);" id="focusHeaderBadge"></div>
+            <div style="font-weight:600; font-size:18px; line-height:1.25; word-break:break-word;" id="focusTitle"></div>
+            <div style="color:var(--muted); font-size:12.5px;" id="focusSub"></div>
+            <div id="focusActionButtons" style="display:none; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:6px;">
+              <button class="btn sm" id="pauseBtn" data-act="timer">Start</button>
+              <button class="btn sm alt" data-act="completeFocus">✓ Done</button>
+              <button class="btn sm soft" data-act="resetTimer">↺ Reset</button>
+              <button class="btn sm soft" data-act="breakFocus">🧩 AI 2-Min Starter</button>
+              <button class="btn sm soft" data-act="clearFocus">✕ Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ENERGY CARD -->
+        <div id="widget-energy_card" class="white-card" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:13px; color:var(--muted); font-weight:600;">🔋 How is your energy?</div>
+          <div style="display:flex; gap:8px;">
+            <button class="e e1" data-act="energy" data-lv="1">Low</button>
+            <button class="e e2" data-act="energy" data-lv="2">Okay</button>
+            <button class="e e3" data-act="energy" data-lv="3">High</button>
+          </div>
+        </div>
+
+        <!-- PROGRESS FOOTER -->
+        <div id="widget-progress_card" style="background:var(--subtle); border-radius:var(--card-radius); padding:14px 18px; flex-shrink:0;">
+          <div style="font-weight:400; font-size:15.5px; line-height:1.3;">Progress feels small until you look back.</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:4px;" id="doneStatusText"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-view" id="pageView"></div>
+  </div>
+</div>
+
+<!-- DEEP READER MODAL -->
+<div class="modal-backdrop" id="researchModal"><div class="modal-card" style="width:700px;">
+  <div style="display:flex; justify-content:space-between; align-items:center;"><div style="font-size:21px; font-weight:600;" id="expResearchTitle">Deep Reader</div>
+    <button class="icon-btn" data-act="closeResearch">✕</button></div>
+  <div id="expResearchBody" style="background:var(--bg); border-radius:16px; padding:18px; font-size:15.5px; line-height:1.65; max-height:60vh; overflow-y:auto; white-space:pre-wrap; user-select:text;"></div>
+  <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+    <button class="btn" style="background:#B9B2D9; color:#1F2A2A;" data-act="noteFromResearch">+ Save to Notes</button>
+    <button class="btn alt" data-act="thoughtFromResearch">+ Save to Thoughts</button>
+    <button class="btn" data-act="closeResearch">Close</button></div>
+</div></div>
+
+<!-- CONFIRM / EDIT TASK MODAL -->
+<div class="modal-backdrop" id="confirmModal"><div class="modal-card">
+  <div style="display:flex; justify-content:space-between; align-items:center;"><div style="font-size:20px; font-weight:600;" id="confTitle">Confirm Details</div>
+    <button class="icon-btn" data-act="closeConfirm">✕</button></div>
+  <div style="font-size:12.5px; background:var(--bg); padding:8px 12px; border-radius:10px;" id="parseNoteBadge"></div>
+  <div><div class="field-label">Title</div><input id="confLabel" class="field-input" maxlength="200" data-enter="confirmSave"></div>
+  <div style="display:flex; gap:10px;">
+    <div style="flex:1;"><div class="field-label">Item Type</div><select id="confType" class="field-input"><option value="reminder">⏰ Reminder</option><option value="task">📋 Task</option></select></div>
+    <div style="flex:1;"><div class="field-label">Tag</div><select id="confTag" class="field-input"><option>Personal</option><option>Study</option><option>Project</option></select></div>
+  </div>
+  <div style="display:flex; gap:10px;">
+    <div style="flex:1;"><div class="field-label">Date</div><input id="confDate" class="field-input" type="date"></div>
+    <div style="flex:1;"><div class="field-label">Alarm Time</div><input id="confTime" class="field-input" type="time"></div>
+    <div style="flex:.8;"><div class="field-label">Minutes</div><input id="confDuration" class="field-input" type="number" min="1" max="600"></div>
+  </div>
+  <div><div class="field-label">Repeat</div><select id="confRepeat" class="field-input"><option value="none">Does not repeat</option><option value="daily">🔁 Every day</option><option value="weekdays">🔁 Weekdays (Mon–Fri)</option><option value="weekly">🔁 Every week</option></select></div>
+  <div style="display:flex; gap:10px; margin-top:4px;">
+    <button class="btn soft" style="flex:1; height:40px;" data-act="closeConfirm">Cancel</button>
+    <button class="btn" style="flex:1.4; height:40px;" data-act="confirmSave">✓ Save</button></div>
+</div></div>
+
+<div class="snack" id="snack"><span id="snackText"></span><button id="snackBtn" style="display:none"></button></div>
+
+<script nonce="__NONCE__">
+(() => {
+'use strict';
+const IDLE = 'No task right now';
+const TOKEN = new URLSearchParams(location.search).get('auth') || '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let audioCtx = null, noiseNode = null, gainNode = null;
+function setAmbientNoise(kind) {
+  if (noiseNode) { try { noiseNode.disconnect(); } catch (e) {} noiseNode = null; }
+  ['off','brown','pink','rain'].forEach(k => { const el = $('ns-' + k); if (el) el.classList.toggle('active', k === kind); });
+  if (kind === 'off') return;
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const bufSize = 4096;
+  const node = audioCtx.createScriptProcessor(bufSize, 1, 1);
+  let lastOut = 0.0, b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  node.onaudioprocess = e => {
+    const out = e.outputBuffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const white = Math.random() * 2 - 1;
+      if (kind === 'brown') {
+        out[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = out[i];
+        out[i] *= 0.18;
+      } else if (kind === 'pink') {
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.015;
+        b6 = white * 0.115926;
+      } else {
+        lastOut = 0.94 * lastOut + 0.06 * white;
+        out[i] = lastOut * 0.14;
+      }
+    }
+  };
+  gainNode = audioCtx.createGain();
+  gainNode.gain.value = 0.5;
+  node.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+  noiseNode = node;
+}
+
+const PALETTES = {
+  sage:{name:'🌿 Soft Sage Sanctuary',bg_color:'#EEF1EE',card_color:'#FFFFFF',subtle_color:'#DDE6E0',ink_color:'#1F2A2A',muted_color:'#4B5757',accent_color:'#8FB5A3'},
+  oat:{name:'🌾 Warm Oat & Clay',bg_color:'#F4F0EA',card_color:'#FFFDF9',subtle_color:'#E6DFD3',ink_color:'#2B2522',muted_color:'#5C534E',accent_color:'#C89D7C'},
+  nordic:{name:'🌊 Nordic Mist',bg_color:'#ECF1F6',card_color:'#FFFFFF',subtle_color:'#DCE6F0',ink_color:'#1E293B',muted_color:'#475569',accent_color:'#7FA1C3'},
+  lavender:{name:'🪻 Lavender Dusk',bg_color:'#F2EFF6',card_color:'#FFFFFF',subtle_color:'#E4DFEE',ink_color:'#262130',muted_color:'#574E68',accent_color:'#A594C8'},
+  matcha:{name:'🍵 Matcha & Bamboo',bg_color:'#EFF3EB',card_color:'#FCFDFB',subtle_color:'#DFE8D7',ink_color:'#212B20',muted_color:'#4D5B4B',accent_color:'#88AB75'},
+  nocturne:{name:'🌙 Dim Slate Nocturne (Dark)',bg_color:'#1B201F',card_color:'#252C2A',subtle_color:'#2E3835',ink_color:'#DCE3E0',muted_color:'#98A6A1',accent_color:'#769F8E'},
+  obsidian:{name:'🖤 Obsidian Slate (Dark)',bg_color:'#121515',card_color:'#1B2020',subtle_color:'#252C2C',ink_color:'#E2E8E6',muted_color:'#94A3A0',accent_color:'#76A892'},
+  forest:{name:'🌲 Deep Forest (Dark)',bg_color:'#111714',card_color:'#18211C',subtle_color:'#223028',ink_color:'#DFECE3',muted_color:'#8FA597',accent_color:'#7CA982'},
+  midnight:{name:'🌌 Midnight Indigo (Dark)',bg_color:'#12141C',card_color:'#1A1D28',subtle_color:'#252A3A',ink_color:'#E2E6F3',muted_color:'#949DB8',accent_color:'#8599D6'},
+  contrast:{name:'◐ High Contrast',bg_color:'#FFFFFF',card_color:'#F4F4F4',subtle_color:'#DDDDDD',ink_color:'#000000',muted_color:'#2B2B2B',accent_color:'#2F6F5E'}
+};
+const NAV_LABELS = {today:'Today',tasks:'Tasks',reminders:'Reminders',notes:'Notes',calendar:'Calendar',settings:'Settings',thoughts:'Thoughts'};
+const PAGE_TABS = ['notes','thoughts','calendar','settings'];
+const TITLES = {today:"Today's schedule · click an item to expand", tasks:'📋 All tasks', reminders:'⏰ All timed reminders & alerts',
+  notes:'📓 Notes & Location Memory', calendar:'📅 Chronological schedule', settings:'⚙️ Settings, Cloud Sync & Theme Studio', thoughts:'💭 Thoughts vault'};
+
+const S = { tasks:[], parked:[], notes:[], stats:{}, settings:{}, energy:2, tag:'Study', tab:'today', mode:'auto',
+  expanded:new Set(), filter:'', noteFilter:'', ui:{}, shortcuts:{}, mobile_url:'', data_dir:'', backups:0, user:'Zakwan', app:'Nexus Flow',
+  focus:{state:'idle', rem:1500, duration:25, end_ts:0, title:IDLE, sub:'', task_id:null}, skew:0,
+  qr:undefined, alertSeq:-1, alertTask:null, pendingThought:null, editingId:null, proposal:{}, lastDeleted:null,
+  research:{q:'', src:'', ans:''}, lastReload:0 };
+
+const api = async (path, body) => {
+  const url = path + (TOKEN ? (path.includes('?') ? '&' : '?') + 'auth=' + encodeURIComponent(TOKEN) : '');
+  const opt = body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) };
+  const r = await fetch(url, opt);
+  let data = {}; try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(data.error || ('Request failed (' + r.status + ')'));
+  return data;
+};
+let snackTimer = null;
+function snack(msg, label, fn) {
+  $('snackText').textContent = msg;
+  const b = $('snackBtn');
+  if (label) { b.style.display = ''; b.textContent = label; b.onclick = () => { fn(); $('snack').style.display = 'none'; }; } else b.style.display = 'none';$('snack').style.display = 'flex';
+  clearTimeout(snackTimer); snackTimer = setTimeout(() => { $('snack').style.display = 'none'; }, label ? 7000 : 3500);
+}
+const run = fn => async (...a) => { try { await fn(...a); } catch (e) { snack('⚠️ ' + e.message); } };
+const fmt12 = t => { if (!t || t === 'Anytime') return 'Anytime'; const [h, m] = t.split(':'); const H = +h; return `${H % 12 || 12}:${m} ${H >= 12 ? 'PM' : 'AM'}`; };
+
+function timeLeft(d, t, done) {
+  if (done) return '✓ Completed';
+  if (!t || t === 'Anytime') return "Whenever you're ready";
+  const diff = Math.round((new Date(`${d}T${t}:00`) - new Date()) / 60000);
+  if (diff < 0) return '🌱 Ready when you are (no rush)';
+  if (diff === 0) return 'Due right now!';
+  if (diff < 60) return `⏳ ${diff} min left`;
+  if (diff < 1440) return `⏳ ${Math.floor(diff / 60)}h ${diff % 60}m left`;
+  return `⏳ ${Math.floor(diff / 1440)}d left`;
+}
+
+function populateQuickThemes() {
+  const sel = $('quickThemeSelect');
+  if (!sel || sel.options.length) return;
+  sel.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('');
+}
+
+function applyCfg() {
+  populateQuickThemes();
+  const c = S.ui, r = document.documentElement.style;
+  ['bg','card','subtle','ink','muted','accent'].forEach(k => r.setProperty('--' + k, c[k + '_color']));
+  r.setProperty('--sidebar-w', c.sidebar_width + 'px'); r.setProperty('--card-radius', c.card_radius + 'px');
+  r.setProperty('--font-scale', c.font_scale / 100);
+  document.body.style.zoom = c.ui_zoom / 100; $('zoomLabel').textContent = c.ui_zoom + '%';
+  const compact = c.compact_mode !== false;
+  document.body.classList.toggle('spacious', !compact);
+  $('compactBtn').textContent = compact ? '📐 Compact ON' : '📐 Spacious';
+  if ($('quickThemeSelect') && c.preset && PALETTES[c.preset]) $('quickThemeSelect').value = c.preset;
+  $('appShell').classList.toggle('sidebar-right', c.sidebar_pos === 'right');
+  $('columnsContainer').classList.toggle('swapped', !!c.swap_columns);
+}
+let cfgTimer = null;
+function saveCfgSoon() { clearTimeout(cfgTimer); cfgTimer = setTimeout(() => run(() => api('/api/save_ui_config', S.ui))(), 400); }
+function setCfg(part, rerender) { Object.assign(S.ui, part); applyCfg(); renderSidebar(); saveCfgSoon(); if (rerender && S.tab === 'settings') renderPage(true); }
+
+function remaining() {
+  const f = S.focus;
+  if (f.state === 'running') return Math.max(0, Math.round(f.end_ts - (Date.now() / 1000 + S.skew)));
+  if (f.state === 'finished') return 0;
+  return f.rem;
+}
+function tickTimer() {
+  const f = S.focus;
+  if (f.state === 'idle') { $('timerText').textContent = '--:--'; $('timerRing').style.background = 'conic-gradient(var(--subtle) 0 100%)'; return; }
+  const r = remaining(), total = f.duration * 60;
+  $('timerText').textContent = `${String(Math.floor(r / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}`;
+  $('timerRing').style.background = `conic-gradient(var(--accent) 0 ${Math.max(0, Math.min(100, Math.round(r / total * 100)))}%, var(--subtle) 0)`;
+  if (f.state === 'running' && r <= 0 && Date.now() - S.lastReload > 2000) { S.lastReload = Date.now(); load(); }
+}
+
+function renderSidebar() {
+  const open = S.tasks.filter(t => !t.done);
+  const counts = { today: open.length, tasks: open.filter(t => t.item_type !== 'reminder').length, reminders: open.filter(t => t.item_type === 'reminder').length, notes: S.notes.length, thoughts: S.parked.length };
+  $('sidebarNavList').innerHTML = S.ui.nav_order.map(k => `<div class="n ${S.tab === k ? 'active' : ''}" data-act="nav" data-tab="${k}"><div class="n-left"><span class="d"></span>${esc(NAV_LABELS[k])}</div>${counts[k] !== undefined ? `<span class="nav-count">${counts[k]}</span>` : ''}</div>`).join('');
+  const parts = S.app.split(' ');
+  $('sidebarBrand').innerHTML = `${esc(parts[0])}<span style="font-weight:300"> ${esc(parts.slice(1).join(' '))}</span>`;
+  document.title = S.app;
+  $('sidebarPhoneUrl').textContent = S.mobile_url;
+}
+function renderHeader() {
+  const h = new Date().getHours();
+  $('greetingHeader').textContent = `Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}, ${S.user}.`;
+  $('dateDisplay').textContent = new Date().toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
+  const open = S.tasks.filter(t => !t.done).length;
+  $('energySubtext').textContent = ['Low battery is okay. Smallest next step only.', `One thing at a time. You have ${open} active item${open === 1 ? '' : 's'}.`, 'Good energy. A great time for the hard one.'][S.energy - 1];
+  document.querySelectorAll('[data-act=energy]').forEach(b => b.classList.toggle('o', +b.dataset.lv === S.energy));
+  const st = S.stats;
+  $('doneStatusText').textContent = `✓ ${st.done_today || 0} completed today · ${st.focus_today || 0}m focused today · ${st.focus_week || 0}m this week`;
+}
+function renderFocus() {
+  const f = S.focus, idle = f.state === 'idle';
+  $('focusTitle').textContent = f.title; $('focusSub').textContent = f.sub;
+  $('focusActionButtons').style.display = idle ? 'none' : 'flex';
+  $('focusHeaderBadge').textContent = idle ? 'RESTING · NO ACTIVE TASK' : f.state === 'finished' ? '🎉 SPRINT COMPLETE' : `NOW · FOCUS ${f.duration} MIN`;
+  $('pauseBtn').textContent = f.state === 'running' ? 'Pause' : f.state === 'finished' ? 'Restart' : (f.rem < f.duration * 60 ? 'Resume' : 'Start');
+  tickTimer();
+}
+function taskCard(t) {
+  const rem = t.item_type === 'reminder', tagCls = { Study:'s', Project:'p', Personal:'h' }[t.tag] || 's';
+  const rp = t.repeat && t.repeat !== 'none' ? ` · 🔁 ${esc(t.repeat)}` : '';
+  return `<div class="task-card-wrap ${rem ? 'is-reminder' : ''} ${S.expanded.has(t.id) ? 'expanded' : ''}" data-card="${t.id}">
+    <div class="r"><button class="c ${t.done ? 'k' : ''}" data-act="toggle" data-id="${t.id}" title="Mark done"></button>
+      <span class="type-badge ${rem ? 'rem' : 'tsk'}">${rem ? '🔔 Reminder' : '📋 Task'}</span>
+      <span class="x ${t.done ? 'g' : ''}">${esc(t.label)}</span>
+      <span style="color:var(--muted); font-size:12px; font-weight:700; white-space:nowrap;">${esc(fmt12(t.due_time))}</span>
+      <span class="t ${tagCls}">${esc(t.tag)}</span>
+      <button class="icon-btn" data-act="focusTask" data-id="${t.id}" title="Load into Focus Card">🎯</button>
+      <button class="icon-btn" data-act="del" data-id="${t.id}" title="Delete">✕</button></div>
+    <div class="task-drawer">
+      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; background:var(--card); padding:7px 11px; border-radius:10px;">
+        <span>🗣️ <b>You typed:</b> "${esc(t.raw_input || t.label)}"</span><span style="color:var(--accent); font-weight:700;">${esc(timeLeft(t.due_date, t.due_time, t.done))}</span></div>
+      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <span>⚡ <b>Parsed:</b> <code>${esc(t.time_phrase || 'Scheduled for ' + fmt12(t.due_time))}</code></span>
+        <span>📅 ${esc(t.due_date)} at ${esc(fmt12(t.due_time))} (${t.duration_min}m)${rp}</span></div>
+      <div style="display:flex; gap:7px; margin-top:3px; flex-wrap:wrap;">
+        <button class="btn sm" data-act="focusTask" data-id="${t.id}">🎯 Put in Focus Card</button>
+        <button class="btn sm soft" style="background:var(--subtle)" data-act="breakTask" data-id="${t.id}">🧩 AI 2-Min Starter Steps</button>
+        <button class="btn sm soft" style="background:var(--subtle)" data-act="edit" data-id="${t.id}">✏️ Edit</button>
+        <button class="btn sm warn" data-act="switchType" data-id="${t.id}">⇄ Make ${rem ? 'Task' : 'Reminder'}</button></div>
+    </div></div>`;
+}
+const card = html => `<div class="white-card" style="color:var(--muted);">${html}</div>`;
+function renderTasks() {
+  const f = S.filter.trim().toLowerCase();
+  const all = S.tasks.filter(t => !f || t.label.toLowerCase().includes(f));
+  const open = all.filter(t => !t.done), tasks = all.filter(t => t.item_type !== 'reminder'), rems = all.filter(t => t.item_type === 'reminder');
+  let h = '';
+  if (S.tab === 'today') {
+    const hidden = S.energy === 1 ? new Set(open.slice(1).map(t => t.id)) : new Set();
+    const vr = rems.filter(t => !hidden.has(t.id)), vt = tasks.filter(t => !hidden.has(t.id));
+    if (vr.length) h += `<div class="section-subhead">🔔 Timed reminders (${vr.length})</div>` + vr.map(taskCard).join('');
+    if (vt.length) h += `<div class="section-subhead" style="margin-top:6px;">📋 Action tasks (${vt.length})</div>` + vt.map(taskCard).join('');
+    if (!vr.length && !vt.length) h = card('No tasks or reminders yet. Type or speak (🎤) into the Universal Command Bar above!');
+    if (hidden.size) h += `<div style="font-size:13px; color:var(--muted); padding:4px;">${hidden.size} more tucked away while your energy is low</div>`;
+  } else if (S.tab === 'tasks') h = tasks.length ? tasks.map(taskCard).join('') : card('No tasks yet. Add one in the Command Bar above!');
+  else if (S.tab === 'reminders') h = rems.length ? rems.map(taskCard).join('') : card('No reminders yet. Try <b>"10 min ma pani peena ha"</b>.');
+  $('tasksContainer').innerHTML = h;
+}
+function notesList() {
+  const f = S.noteFilter.trim().toLowerCase();
+  const list = S.notes.filter(n => !f || (n.title + ' ' + n.body).toLowerCase().includes(f));
+  const el = $('notesList'); if (!el) return;
+  el.innerHTML = list.map(n => `<div class="white-card" style="padding:15px 18px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;"><div style="font-weight:700; font-size:16px;">${esc(n.title)}</div>
+    <button class="icon-btn" data-act="delNote" data-id="${n.id}">✕</button></div>
+    <div style="font-size:14px; color:var(--muted); margin-top:6px; white-space:pre-wrap; user-select:text; word-break:break-word;">${esc(n.body)}</div>
+    <div style="font-size:11px; color:var(--muted); margin-top:6px;">${esc(n.created_at)}</div></div>`).join('') || card('No notes found.');
+}
+const toggleRow = (key, label, hint) => `<div class="toggle-row"><div><b>${label}</b><div class="small muted">${hint}</div></div>
+  <input type="checkbox" data-setting="${key}" ${S.settings[key] === '1' ? 'checked' : ''} style="width:18px; height:18px;"></div>`;
+const slider = (key, label, min, max, unit) => `<div><div class="field-label">${label} (<span data-lbl="${key}">${S.ui[key]}</span>${unit})</div><input type="range" data-cfg="${key}" min="${min}" max="${max}" value="${S.ui[key]}" style="width:100%;"></div>`;
+const reorder = (key, labels) => S.ui[key].map((k, i) => `<div class="reorder-row"><span>${esc(labels[k] || k)}</span><div style="display:flex; gap:4px;">
+  <button class="icon-btn" data-act="move" data-key="${key}" data-i="${i}" data-d="-1">↑</button><button class="icon-btn" data-act="move" data-key="${key}" data-i="${i}" data-d="1">↓</button></div></div>`).join('');
+
+function settingsHtml() {
+  const sc = S.shortcuts, c = S.ui, s = S.settings;
+  const qr = S.qr && S.qr.png ? `<img alt="QR code" src="data:image/png;base64,${S.qr.png}" style="width:140px; height:140px; border-radius:12px; background:#fff; padding:6px;">`
+    : `<div class="small muted" style="max-width:170px;">Install <code>pip install qrcode</code> to show a scan-to-pair QR code here.</div>`;
+  return `
+  <div class="white-card set-card" style="border-left:5px solid var(--accent);">
+    <div class="set-title">☁️ Step 1.2: Cross-Network Firebase Cloud Sync & Phone Push</div>
+    <div class="small muted">Syncs your EliteBook and Infinix Hot 50 Pro+ across different Wi-Fi networks or mobile data using your Firebase Realtime Database.</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <div style="flex:2; min-width:240px;">
+        <div class="field-label">Firebase Realtime Database URL</div>
+        <input id="setFirebase" class="field-input" placeholder="https://nexus-flow-61ecf-default-rtdb.firebaseio.com" value="${esc(s.firebase_url || '')}">
+      </div>
+      <div style="flex:1; min-width:180px;">
+        <div class="field-label">🔔 ntfy.sh Topic (Optional Phone Push)</div>
+        <input id="setNtfy" class="field-input" placeholder="e.g. zakwan-nexus-alerts" value="${esc(s.ntfy_topic || '')}">
+      </div>
+    </div>
+    <div><button class="btn alt" data-act="saveCloud">✓ Save Cloud & Push Settings</button></div>
+  </div>
+  <div class="white-card set-card" style="border-left:5px solid #F2A679;">
+    <div class="set-title">📱 Connect Your Phone (PWA + Local Wi-Fi + Cloud Failover)</div>
+    <div class="small muted">1) Open this URL once on the same Wi-Fi. 2) Tap <b>Add to Home Screen</b> in Chrome. When you switch to a different Wi-Fi or mobile data, the app automatically fails over to Firebase Cloud Sync!</div>
+    <div style="background:var(--bg); padding:12px 16px; border-radius:14px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; justify-content:space-between;">
+      <div style="flex:1; min-width:240px;"><div style="font-size:15.5px; font-weight:600; color:var(--accent); user-select:text; word-break:break-all;">${esc(S.mobile_url)}</div>
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <button class="btn sm" data-act="copyUrl">Copy URL</button><button class="btn sm warn" data-act="firewall">🔓 Allow Firewall (8765)</button>
+          <button class="btn sm soft" data-act="regenToken">🔑 New pairing key</button></div></div>${qr}</div>
+    ${toggleRow('lan_access', 'Allow phone / LAN access', 'Turn off to make the local server reachable from this PC only.')}
+  </div>
+  <div class="white-card set-card"><div class="set-title">🎨 Calm, Migraine-Safe Themes (Light & Dark)</div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px;">
+      ${Object.entries(PALETTES).map(([k, p]) => `<button class="swatch-btn" data-act="preset" data-k="${k}" style="background:${p.bg_color}; color:${p.ink_color}; border-color:${c.preset === k ? p.ink_color : 'rgba(128,128,128,.2)'};"><span style="width:16px; height:16px; border-radius:50%; background:${p.accent_color}; flex-shrink:0; border:2px solid ${p.card_color};"></span><span style="text-align:left; font-size:12.5px;">${esc(p.name)}</span></button>`).join('')}</div>
+    <div style="display:flex; gap:14px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(128,128,128,.12);">
+      ${[['bg_color','Background'],['card_color','Cards'],['accent_color','Accent'],['ink_color','Text']].map(([k, l]) => `<label style="font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px;"><input type="color" data-color="${k}" value="${esc(c[k])}"> ${l}</label>`).join('')}</div></div>
+  <div class="white-card set-card"><div class="set-title">🚀 Desktop Icon, Global Hotkey & Auto-Start</div>
+    <div class="small muted">Press <code>Ctrl + Alt + Space</code> anywhere in Windows to surface Nexus Flow and focus the Universal Command Bar!</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn" data-act="shortcut" data-a="create_desktop">${sc.desktop_exists ? '✓ Desktop icon active (refresh)' : '+ Create desktop icon'}</button>
+      <button class="btn ${sc.startup_enabled ? 'alt' : 'soft'}" data-act="shortcut" data-a="${sc.startup_enabled ? 'disable_startup' : 'enable_startup'}">${sc.startup_enabled ? '🟢 Auto-start ON (click to turn off)' : '⚪ Auto-start OFF (click to enable)'}</button></div></div>
+  <div class="white-card set-card"><div class="set-title">👤 Profile & Preferences</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:170px;"><div class="field-label">App title</div><input id="setBrand" class="field-input" maxlength="40" value="${esc(s.app_name)}"></div>
+      <div style="flex:1; min-width:170px;"><div class="field-label">Your name</div><input id="setUser" class="field-input" maxlength="40" value="${esc(s.user_name)}"></div>
+      <div style="width:140px;"><div class="field-label">Default focus (min)</div><input id="setFocus" class="field-input" type="number" min="5" max="120" value="${esc(s.default_focus)}"></div></div>
+    <div><button class="btn" data-act="saveProfile">✓ Save Profile</button></div>
+    ${toggleRow('sound', '🔊 Alarm sound', 'Play a chime when something is due or a sprint ends.')}
+    ${toggleRow('toast', '🔔 Desktop notifications', 'Show a Windows notification from the tray icon.')}
+  </div>
+  <div class="white-card set-card"><div class="set-title">📐 Sizes & Layout</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+      ${slider('ui_zoom', 'Overall zoom', 75, 135, '%')}${slider('font_scale', 'Text size', 85, 125, '%')}${slider('sidebar_width', 'Sidebar width', 180, 310, 'px')}
+      ${slider('card_radius', 'Corner roundness', 10, 36, 'px')}</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+      <button class="btn sm" data-act="sidebarPos">⇄ Sidebar: ${c.sidebar_pos === 'right' ? 'Right' : 'Left'}</button>
+      <button class="btn sm alt" data-act="swapCols">⇄ Swap main columns</button>
+      <button class="btn sm soft" data-act="resetLayout">↺ Reset layout</button></div>
+    <div style="display:flex; flex-direction:column; gap:5px; margin-top:6px;"><div class="field-label">Sidebar tabs</div>${reorder('nav_order', NAV_LABELS)}</div></div>
+  <div class="white-card set-card"><div class="set-title">💾 Your Data (Stays on This PC)</div>
+    <div class="small muted">Folder: <code>${esc(S.data_dir)}</code> · ${S.backups} automatic backup${S.backups === 1 ? '' : 's'}</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn sm" data-act="backup">💾 Backup now</button><button class="btn sm alt" data-act="exportData">⬇ Export JSON</button>
+      <label class="btn sm soft" style="display:inline-flex; align-items:center; cursor:pointer;">⬆ Import JSON<input id="importFile" type="file" accept=".json,application/json" style="display:none;"></label>
+      <button class="btn sm soft" data-act="openData">📂 Open data folder</button></div>
+    ${toggleRow('auto_backup', 'Automatic daily backup', 'Keeps the 10 most recent copies in the backups folder.')}</div>`;
+}
+
+function renderPage(force) {
+  const pv = $('pageView');
+  const ae = document.activeElement;
+  if (!force && ae && pv.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+  const tab = S.tab; let h = '';
+  if (tab === 'settings') h = settingsHtml();
+  else if (tab === 'thoughts') {
+    h = `<div class="white-card" style="display:flex; gap:8px;"><input id="vaultInput" class="field-input" maxlength="1000" placeholder="Write a thought, idea or random question to park…" data-enter="vaultPark" style="flex:1;"><button class="btn" data-act="vaultPark">+ Save</button></div>`;
+    h += S.parked.length ? S.parked.map(th => `<div class="white-card" style="padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+      <div style="min-width:0;"><div style="font-size:15px; user-select:text; word-break:break-word;">${esc(th.text)}</div><div style="font-size:11.5px; color:var(--muted); margin-top:3px;">Saved ${esc(th.created_at)}</div></div>
+      <div style="display:flex; gap:7px; flex-shrink:0;"><button class="btn sm alt" data-act="promote" data-id="${th.id}">↗ To task/reminder</button><button class="icon-btn" data-act="delThought" data-id="${th.id}">✕</button></div></div>`).join('') : card('Your thoughts vault is empty.');
+  } else if (tab === 'notes') {
+    h = `<div class="white-card" style="display:flex; flex-direction:column; gap:8px;">
+      <input id="noteTitle" class="field-input" maxlength="120" placeholder="Note title (e.g. 📍 Location Memory or Physics formulas)…">
+      <textarea id="noteBody" maxlength="20000" placeholder="Write your note or item location here…" style="width:100%; height:80px; border-radius:12px; border:1.5px solid rgba(128,128,128,.25); background:var(--bg); padding:9px 12px; font-size:14px; outline:0;"></textarea>
+      <div style="display:flex; justify-content:space-between; gap:10px;"><input id="noteSearch" class="field-input" style="max-width:240px; height:34px;" placeholder="🔍 Search notes…" data-input="noteFilter" value="${esc(S.noteFilter)}"><button class="btn" data-act="saveNote">+ Save note</button></div></div><div id="notesList" style="display:flex; flex-direction:column; gap:10px;"></div>`;
+  } else if (tab === 'calendar') {
+    const g = {}; S.tasks.forEach(t => (g[t.due_date] = g[t.due_date] || []).push(t));
+    const dates = Object.keys(g).sort();
+    h = dates.length ? dates.map(d => `<div class="section-subhead">📅 ${esc(d)}${d === S._today ? ' · today' : ''} · ${g[d].length} item${g[d].length === 1 ? '' : 's'}</div>${g[d].map(taskCard).join('')}`).join('') : card('No scheduled items yet.');
+  }
+  pv.innerHTML = h; if (tab === 'notes') notesList();
+}
+function renderAll() {
+  renderSidebar(); renderHeader(); renderFocus();
+  if (PAGE_TABS.includes(S.tab)) renderPage(); else renderTasks();
+}
+function showTab() {
+  const page = PAGE_TABS.includes(S.tab);
+  $('columnsContainer').style.display = page ? 'none' : 'flex';
+  $('pageView').style.display = page ? 'flex' : 'none';
+  $('widget-focus_card').style.display = S.tab === 'today' ? 'flex' : 'none';
+  $('widget-add_bar').style.display = ['today', 'tasks', 'reminders'].includes(S.tab) ? 'flex' : 'none';
+  $('listSectionTitle').textContent = TITLES[S.tab] || 'Schedule';
+  $('taskFilter').style.display = ['today', 'tasks', 'reminders'].includes(S.tab) ? '' : 'none';
+}
+function switchTab(tab) {
+  S.tab = tab; showTab();
+  if (tab === 'settings' && S.qr === undefined) { S.qr = null; api('/api/qr').then(r => { S.qr = r; if (S.tab === 'settings') renderPage(true); }).catch(() => {}); }
+  renderAll(); if (PAGE_TABS.includes(tab)) renderPage(true);
+}
+
+async function load() {
+  try {
+    const d = await api('/api/state');
+    S.tasks = d.tasks; S.parked = d.parked; S.notes = d.notes; S.stats = d.stats; S.settings = d.settings; S.energy = d.energy;
+    S.app = d.app_name; S.user = d.user_name; S.ui = d.ui_config; S.shortcuts = d.shortcuts; S.mobile_url = d.mobile_url;
+    S.data_dir = d.data_dir; S.backups = d.backups; S._today = d.today; S.skew = d.now_ts - Date.now() / 1000;
+    S.focus = { state:d.focus.state, rem:d.focus.rem, duration:d.focus.duration, end_ts:d.focus.end_ts, title:d.focus.title, sub:d.focus.sub, task_id:d.focus.task_id };
+    applyCfg(); renderAll();
+  } catch (e) {}
+}
+async function pollAlerts() {
+  try {
+    const d = await api('/api/alerts?since=' + S.alertSeq);
+    if (S.alertSeq >= 0 && d.alerts.length) {
+      const a = d.alerts[0]; S.alertTask = a.id;
+      $('alarmTitle').textContent = `⏰ Now due: ${a.label}${d.alerts.length > 1 ? ` (+${d.alerts.length - 1} more)` : ''}`;
+      $('alarmSub').textContent = `${a.tag} · ${fmt12(a.due_time)} — loaded into your Focus Card`;
+      $('alarmBanner').style.display = 'flex'; load();
+    }
+    S.alertSeq = d.seq;
+  } catch (e) {}
+}
+async function loadModels() {
+  try {
+    const d = await api('/api/models');
+    $('ollamaModelSelect').innerHTML = d.models.length ? d.models.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('') : '<option value="">No Ollama model</option>';
+  } catch (e) {}
+}
+
+let lastCapSeq = 0;
+try {
+  const es = new EventSource('/api/events');
+  es.onmessage = ev => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.focus_capture && msg.focus_capture !== lastCapSeq) {
+        lastCapSeq = msg.focus_capture;
+        if (PAGE_TABS.includes(S.tab)) switchTab('today');
+        $('taskDraft').focus();
+      }
+    } catch (e) {}
+    load(); pollAlerts();
+  };
+} catch (e) {}
+
+function showResultInBox(q, source, answer) {
+  S.research = { q, src: source, ans: answer };
+  const box = $('researchResultBox');
+  box.style.display = 'block';
+  box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(128,128,128,.2); flex-wrap:wrap; gap:4px;">
+    <span style="font-weight:700; font-size:12px;">${esc(source)}</span><div style="display:flex; gap:5px;">
+    <button class="btn sm soft" style="background:var(--subtle)" data-act="bigView">⤢ Big</button>
+    <button class="btn sm" style="background:#B9B2D9; color:#1F2A2A;" data-act="noteFromResearch">+ Note</button>
+    <button class="btn sm alt" data-act="thoughtFromResearch">+ Thought</button>
+    <button class="btn sm soft" data-act="hideOutput">✕ Hide</button></div></div><div style="white-space:pre-wrap; word-break:break-word;">${esc(answer)}</div>`;
+}
+
+function openConfirm(p, editing) {
+  S.proposal = p; S.editingId = editing || null;
+  $('confTitle').textContent = editing ? 'Edit item' : 'Confirm details';
+  $('confLabel').value = p.clean_label || p.label; $('confDate').value = p.due_date; $('confTime').value = p.due_time === 'Anytime' ? '' : p.due_time;
+  $('confDuration').value = p.duration_min; $('confTag').value = p.tag; $('confRepeat').value = p.repeat || 'none';
+  $('confType').value = (!editing && S.tab === 'reminders') ? 'reminder' : p.item_type;
+  $('parseNoteBadge').textContent = editing ? '✏️ Editing saved item' : `✨ "${p.clean_label}" · detected: ${p.time_phrase} (${fmt12(p.due_time)})`;
+  $('confirmModal').style.display = 'flex'; $('confLabel').focus();
+}
+const closeModals = () => document.querySelectorAll('.modal-backdrop').forEach(m => { m.style.display = 'none'; });
+function openBigView() {
+  $('expResearchTitle').textContent = S.research.src || 'Deep Reader';
+  $('expResearchBody').textContent = S.research.ans || 'Run a command or question in the Universal Bar first.';
+  $('researchModal').style.display = 'flex';
+}
+
+const A = {
+  universalRun: run(async () => {
+    const raw = $('taskDraft').value.trim(); if (!raw) return;
+    $('taskDraft').value = '';
+    $('uniFeedbackBadge').textContent = '🔎 Routing command…';
+    const model = $('ollamaModelSelect') ? $('ollamaModelSelect').value : '';
+    const r = await api('/api/universal', { query: raw, tag: S.tag, mode: S.mode, model });
+    $('uniFeedbackBadge').textContent = r.source || 'Done';
+    if (r.intent === 'research' || r.intent === 'memory_lookup' || r.intent === 'calc' || r.intent === 'location_save') {
+      showResultInBox(raw, r.source, r.answer);
+    } else {
+      $('researchResultBox').style.display = 'none';
+    }
+    snack(r.source + ': ' + (r.answer || '').slice(0, 65));
+    await load();
+  }),
+  hideOutput: () => { $('researchResultBox').style.display = 'none'; },
+  forcePark: run(async () => {
+    const raw = $('taskDraft').value.trim(); if (!raw) { snack('Type a thought in the bar first'); return; }
+    $('taskDraft').value = '';
+    await api('/api/add_thought', { text: raw });
+    $('uniFeedbackBadge').textContent = '💭 Parked in Thoughts Tab';
+    snack('💭 Saved to Thoughts Tab');
+    await load();
+  }),
+  toggleCompact: () => setCfg({ compact_mode: S.ui.compact_mode === false }, false),
+  voice: d => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { snack('Voice recognition is not supported in this browser window.'); return; }
+    const rec = new SR(); rec.lang = 'en-US';
+    rec.onstart = () => snack('🎤 Listening… speak your command, task or question');
+    rec.onresult = ev => { $(d.target).value = ev.results[0][0].transcript; $(d.target).focus(); };
+    rec.start();
+  },
+  rescheduleOverdue: run(async () => {
+    const r = await api('/api/reschedule_overdue', {});
+    snack(`🌱 Shifted ${r.moved || 0} overdue item(s) +1 hour forward (no rush!)`);
+    await load();
+  }),
+  noise: d => setAmbientNoise(d.n),
+  nav: d => switchTab(d.tab),
+  tag: (d, el) => { S.tag = d.tag; document.querySelectorAll('#widget-add_bar [data-act=tag]').forEach(b => b.classList.toggle('o', b === el)); },
+  energy: run(async d => { S.energy = +d.lv; renderHeader(); renderTasks(); await api('/api/energy', { energy: +d.lv }); }),
+  addTask: run(async () => {
+    const raw = $('taskDraft').value.trim(); if (!raw) { snack('Type a task in the Command Bar first'); return; }
+    openConfirm(await api('/api/propose_task', { text: raw, tag: S.tag }), null);
+  }),
+  closeConfirm: () => { $('confirmModal').style.display = 'none'; S.pendingThought = null; },
+  confirmSave: run(async () => {
+    const label = $('confLabel').value.trim(); if (!label) return;
+    const body = { label, due_date: $('confDate').value, due_time: $('confTime').value || 'Anytime', duration_min: parseInt($('confDuration').value || '25', 10),
+      tag: $('confTag').value, item_type: $('confType').value, repeat: $('confRepeat').value };
+    if (S.editingId) await api('/api/update_task', { id: S.editingId, ...body });
+    else {
+      await api('/api/confirm_task', { ...body, raw_input: S.proposal.raw_input || label, time_phrase: S.proposal.time_phrase || '' });
+      if (S.pendingThought) { await api('/api/delete_thought', { id: S.pendingThought }); S.pendingThought = null; }
+      $('taskDraft').value = '';
+    }
+    $('confirmModal').style.display = 'none'; await load();
+  }),
+  edit: d => { const t = S.tasks.find(x => x.id === +d.id); if (t) openConfirm(t, t.id); },
+  toggle: run(async d => { await api('/api/toggle_task', { id: +d.id }); await load(); }),
+  del: run(async d => {
+    const t = S.tasks.find(x => x.id === +d.id); S.lastDeleted = t;
+    await api('/api/delete_task', { id: +d.id }); await load();
+    if (t) snack('Deleted "' + t.label.slice(0, 30) + '"', 'Undo', run(async () => { await api('/api/confirm_task', t); await load(); }));
+  }),
+  switchType: run(async d => { await api('/api/switch_type', { id: +d.id }); await load(); }),
+  focusTask: run(async d => {
+    const t = S.tasks.find(x => x.id === +d.id); if (!t) return;
+    await api('/api/set_focus', { task_id: t.id, title: t.label, sub: `${t.tag} · Scheduled for ${fmt12(t.due_time)} (${t.duration_min} min)`, duration_min: t.duration_min });
+    if (S.tab !== 'today') switchTab('today'); await load();
+  }),
+  breakTask: run(async d => { const t = S.tasks.find(x => x.id === +d.id); if (!t) return; snack('🧩 Asking local AI for a 2-min starter + micro-steps…'); await api('/api/break_smaller', { title: t.label }); await load(); }),
+  breakFocus: run(async () => { if (S.focus.state === 'idle' || S.focus.title.startsWith('Step ')) { snack('Already a micro-step!'); return; } snack('🧩 Asking local AI for a 2-min starter + micro-steps…'); await api('/api/break_smaller', { title: S.focus.title }); await load(); }),
+  timer: run(async () => { await api('/api/timer', { action: S.focus.state === 'running' ? 'pause' : 'start' }); await load(); }),
+  resetTimer: run(async () => { await api('/api/timer', { action: 'reset' }); await load(); }),
+  completeFocus: run(async () => { await api('/api/complete_focus', {}); await load(); }),
+  clearFocus: run(async () => { await api('/api/clear_focus', {}); await load(); }),
+  snooze: run(async () => { if (S.alertTask) await api('/api/snooze_alarm', { id: S.alertTask }); $('alarmBanner').style.display = 'none'; S.alertTask = null; await load(); }),
+  startAlarm: run(async () => { $('alarmBanner').style.display = 'none'; await api('/api/timer', { action: 'start' }); await load(); }),
+  dismissAlarm: () => { $('alarmBanner').style.display = 'none'; },
+  mode: d => { S.mode = d.mode; $('mode-auto').classList.toggle('active', d.mode === 'auto'); $('mode-offline').classList.toggle('active', d.mode === 'offline'); },
+  bigView: openBigView,
+  closeResearch: () => { $('researchModal').style.display = 'none'; },
+  noteFromResearch: run(async () => { if (!S.research.ans) return; await api('/api/add_note', { title: S.research.q, body: S.research.ans }); $('researchModal').style.display = 'none'; snack('Saved to Notes'); await load(); }),
+  thoughtFromResearch: run(async () => { if (!S.research.ans) return; await api('/api/add_thought', { text: (S.research.q + ': ' + S.research.ans).slice(0, 900) }); $('researchModal').style.display = 'none'; snack('Saved to Thoughts'); await load(); }),
+  vaultPark: run(async () => { const el = $('vaultInput'), v = el.value.trim(); if (!v) return; await api('/api/add_thought', { text: v }); await load(); renderPage(true); }),
+  delThought: run(async d => { await api('/api/delete_thought', { id: +d.id }); await load(); }),
+  promote: run(async d => {
+    const th = S.parked.find(x => x.id === +d.id); if (!th) return;
+    S.pendingThought = th.id;
+    openConfirm(await api('/api/propose_task', { text: th.text, tag: S.tag }), null);
+  }),
+  saveNote: run(async () => {
+    const t = $('noteTitle').value.trim(), b = $('noteBody').value.trim(); if (!t || !b) { snack('Add a title and some text'); return; }
+    await api('/api/add_note', { title: t, body: b }); await load(); renderPage(true);
+  }),
+  delNote: run(async d => { await api('/api/delete_note', { id: +d.id }); await load(); }),
+  copyUrl: () => { (navigator.clipboard ? navigator.clipboard.writeText(S.mobile_url) : Promise.reject()).then(() => snack('Phone URL copied')).catch(() => snack('Select the address and press Ctrl+C')); },
+  zoom: d => setCfg({ ui_zoom: +d.d === 0 ? 100 : Math.max(75, Math.min(135, S.ui.ui_zoom + +d.d)) }, true),
+  preset: d => { const p = PALETTES[d.k]; if (!p) return; const { name, ...cols } = p; setCfg({ preset: d.k, ...cols }, true); },
+  move: d => { const l = [...S.ui[d.key]], i = +d.i, j = i + +d.d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setCfg({ [d.key]: l }, true); },
+  sidebarPos: () => setCfg({ sidebar_pos: S.ui.sidebar_pos === 'right' ? 'left' : 'right' }, true),
+  swapCols: () => setCfg({ swap_columns: !S.ui.swap_columns }, true),
+  resetLayout: () => setCfg({ nav_order:['today','tasks','reminders','notes','calendar','settings','thoughts'], sidebar_pos:'left', swap_columns:false, compact_mode:true, sidebar_width:215, card_radius:22, ui_zoom:100, font_scale:96 }, true),
+  saveProfile: run(async () => { await api('/api/save_settings', { app_name: $('setBrand').value, user_name: $('setUser').value, default_focus: $('setFocus').value }); snack('Profile saved'); await load(); }),
+  saveCloud: run(async () => { await api('/api/save_settings', { firebase_url: $('setFirebase').value, ntfy_topic: $('setNtfy').value }); snack('☁️ Cloud & Push settings saved!'); await load(); renderPage(true); }),
+  shortcut: run(async d => { await api('/api/shortcuts', { action: d.a }); await load(); renderPage(true); snack('Done'); }),
+  firewall: run(async () => { await api('/api/shortcuts', { action: 'open_firewall' }); snack('Approve the Windows prompt to finish'); }),
+  regenToken: run(async () => { if (!confirm('Create a new pairing key? Phones using the old link will be disconnected.')) return; await api('/api/regenerate_token', {}); S.qr = undefined; await load(); switchTab('settings'); snack('New key created: re-open the phone link'); }),
+  backup: run(async () => { const r = await api('/api/backup_now', {}); snack('Backup saved: ' + r.path); await load(); renderPage(true); }),
+  exportData: run(async () => { const r = await api('/api/export_data', {}); snack('Exported to ' + r.path); }),
+  openData: run(async () => { await api('/api/open_data_dir', {}); }),
+  filter: () => {},
+};
+document.addEventListener('click', e => {
+  if (e.target.classList && e.target.classList.contains('modal-backdrop')) { closeModals(); return; }
+  const el = e.target.closest('[data-act]');
+  if (el) { const fn = A[el.dataset.act]; if (fn) fn(el.dataset, el, e); return; }
+  const c = e.target.closest('[data-card]');
+  if (c) { const id = +c.dataset.card; c.classList.toggle('expanded'); S.expanded.has(id) ? S.expanded.delete(id) : S.expanded.add(id); }
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key === 'Enter' && t.dataset && t.dataset.enter && A[t.dataset.enter]) { e.preventDefault(); A[t.dataset.enter](t.dataset, t, e); return; }
+  if (e.key === 'Escape') closeModals();
+  if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'n')) {
+    e.preventDefault(); if (PAGE_TABS.includes(S.tab)) switchTab('today'); $('taskDraft').focus();
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset || {};
+  if (d.input === 'filter') { S.filter = t.value; renderTasks(); }
+  else if (d.input === 'noteFilter') { S.noteFilter = t.value; notesList(); }
+  else if (d.cfg) { S.ui[d.cfg] = +t.value; applyCfg(); const l = document.querySelector(`[data-lbl="${d.cfg}"]`); if (l) l.textContent = t.value; saveCfgSoon(); }
+  else if (d.color) { S.ui[d.color] = t.value; S.ui.preset = 'custom'; applyCfg(); saveCfgSoon(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.change === 'quickTheme') {
+    const p = PALETTES[t.value]; if (p) { const { name, ...cols } = p; setCfg({ preset: t.value, ...cols }, true); }
+    return;
+  }
+  if (t.dataset && t.dataset.setting) run(async () => { await api('/api/save_settings', { [t.dataset.setting]: t.checked ? '1' : '0' }); await load(); })();
+  if (t.id === 'importFile' && t.files[0]) {
+    const f = t.files[0]; const rd = new FileReader();
+    rd.onload = run(async () => { const r = await api('/api/import_data', JSON.parse(rd.result)); snack(`Imported ${r.tasks} items, ${r.thoughts} thoughts, ${r.notes} notes`); await load(); });
+    rd.readAsText(f);
+  }
+});
+
+showTab();
+load().then(() => { renderAll(); });
+loadModels(); pollAlerts();
+setInterval(tickTimer, 500); setInterval(load, 15000); setInterval(pollAlerts, 3000); setInterval(renderHeader, 60000);
+})();
+</script>
+</body></html>
